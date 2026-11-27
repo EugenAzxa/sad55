@@ -571,6 +571,10 @@
     });
     if (!left) box.hidden = true;
   });
+  /* временные надписи («Цены действительны с ...») уходят сами после даты data-show-until */
+  document.querySelectorAll("[data-show-until]").forEach(function (el) {
+    if (el.getAttribute("data-show-until") < today) el.hidden = true;
+  });
 
   /* footer year */
   var year = document.getElementById("year");
