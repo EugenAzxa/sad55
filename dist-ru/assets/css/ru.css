@@ -1,0 +1,43 @@
+/* Только для sad56.ru (сборка build-ru.py). Грузится после style.css.
+   На sad56.spb.ru этого файла нет. */
+
+/* два номера в шапке, один под другим (решение владельца 10.12: оба номера везде) */
+.header-phone.ru-phones { gap: 1px; }
+.header-phone.ru-phones a { font-size: 0.94rem; line-height: 1.2; }
+.header-phone.ru-phones span { font-size: 0.68rem; }
+
+/* окно «Позвоните нам»: второй номер под первым */
+.call-big + .call-big { margin-top: 10px; }
+.call-big.btn-ghost { box-shadow: none; }
+
+/* закреплённая кнопка звонка внизу экрана на телефоне: открывает окно с обоими номерами */
+.ru-callbar { display: none; }
+@media (max-width: 900px) {
+  .ru-callbar {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + var(--safe-bottom));
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 54px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, var(--coral) 0%, var(--coral-deep) 100%);
+    color: #fff;
+    font: 800 1.05rem/1 var(--font);
+    box-shadow: var(--shadow-coral);
+  }
+  .ru-callbar svg { width: 20px; height: 20px; }
+  /* чтобы кнопка не закрывала конец подвала */
+  .footer { padding-bottom: calc(84px + var(--safe-bottom)); }
+  body.modal-open .ru-callbar, html.a11y .ru-callbar { display: none; }
+  /* плашка про cookie встаёт над кнопкой звонка, а не поверх неё */
+  .cookie-bar { bottom: calc(78px + var(--safe-bottom)); right: calc(16px + var(--safe-right)); max-width: none; }
+}
+
+/* две кнопки с номерами рядом (полоса услуги, «Если нужна помощь сейчас») */
+.ru-call2 { display: flex; flex-wrap: wrap; gap: 10px; }
+.ru-call2 .btn { white-space: nowrap; }
