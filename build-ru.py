@@ -244,6 +244,14 @@ def mark_active(fragment, href):
     return fragment.replace('<a href="%s">' % href, '<a href="%s" class="active">' % href)
 
 
+FAVICON_HEAD = (
+    '  <link rel="icon" href="/assets/favicons/favicon.ico" sizes="any">\n'
+    '  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicons/favicon-32x32.png">\n'
+    '  <link rel="icon" type="image/png" sizes="192x192" href="/assets/favicons/android-chrome-192x192.png">\n'
+    '  <link rel="apple-touch-icon" sizes="180x180" href="/assets/favicons/apple-touch-icon.png">\n'
+)
+
+
 def fix_head(s):
     """Счётчики sad56.ru, свой ru.css, без RSS блога spb."""
     s, n = re.subn(r"  <!-- Yandex\.Metrika counter -->.*?<!-- /Yandex\.Metrika counter -->", lambda m: COUNTERS_HEAD,
@@ -255,6 +263,12 @@ def fix_head(s):
     if n != 1:
         die("не нашёл <noscript> счётчика")
     s = re.sub(r'\n  <link rel="alternate" type="application/rss\+xml"[^>]*>', "", s)
+    # значок сайта: старый значок sad56.ru (решение владельца 10.12.2026), не spb
+    s, n = re.subn(r'  <link rel="icon" href="[^"]*favicon\.svg"[^>]*>\n  <link rel="icon" href="[^"]*favicon\.ico"[^>]*>\n',
+                   FAVICON_HEAD, s, count=1)
+    s, n2 = re.subn(r'\n  <link rel="apple-touch-icon" href="[^"]*icon-180\.png">', "", s, count=1)
+    if n != 1 or n2 != 1:
+        die("не нашёл значки сайта в <head>")
     s = re.sub(r'(<link rel="stylesheet" href="[^"]*assets/css/style\.css[^"]*">)',
                r'\1\n  <link rel="stylesheet" href="/assets/css/ru.css?v=%s">' % CSS_RU_V, s, count=1)
     if "ru.css" not in s:
