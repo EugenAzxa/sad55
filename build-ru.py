@@ -1102,7 +1102,13 @@ def build_service_files(services, arts, prices):
     r = r.replace("User-agent: Googlebot\n", "User-agent: YandexAdditional\nAllow: /\nDisallow: /admin/\n\n"
                   "User-agent: YandexAdditionalBot\nAllow: /\nDisallow: /admin/\n\nUser-agent: Googlebot\n", 1)
     r = r.replace("Sitemap: https://sad56.spb.ru/sitemap.xml", "Sitemap: https://sad56.ru/sitemap.xml")
-    if "spb" in r or "YandexAdditionalBot" not in r or "Sitemap: https://sad56.ru/sitemap.xml" not in r:
+    # метки рекламы и utm: не закрываем (старый robots закрывал /? и *utm*=), а говорим Яндексу,
+    # что /?yclid=... и / одна страница. Обходу не мешает, Директ проверяет страницы как раньше.
+    r = r.replace("User-agent: Yandex\nAllow: /\nDisallow: /admin/\n",
+                  "User-agent: Yandex\nAllow: /\nDisallow: /admin/\n"
+                  "Clean-param: yclid&utm_source&utm_medium&utm_campaign&utm_content&utm_term&openstat\n", 1)
+    if "spb" in r or "YandexAdditionalBot" not in r or "Sitemap: https://sad56.ru/sitemap.xml" not in r \
+            or "Clean-param: yclid" not in r:
         die("robots.txt spb изменился, проверить замены")
     write("robots.txt", r)
 

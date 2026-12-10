@@ -57,7 +57,7 @@ def get(base, host, path, extra_headers=None):
     url = base.rstrip("/") + urllib.parse.quote(path, safe="/?=&%")
     h = {"User-Agent": "Mozilla/5.0 sad56-check"}
     if host:
-        h.update({"Host": host, "X-Forwarded-Proto": "https"})
+        h.update({"Host": host, "X-Forwarded-Proto": "https", "HTTPS": "on"})   # оба заголовка шлёт nginx хостинга
     h.update(extra_headers or {})
     req = urllib.request.Request(url, headers=h)
     try:
@@ -144,7 +144,7 @@ def main():
         else:
             check_page(p.split("?")[0], body, errs)
     if args.host:      # http и www -> https://sad56.ru
-        for hdr, label in (({"X-Forwarded-Proto": "http"}, "http"), ({"Host": "www.sad56.ru"}, "www")):
+        for hdr, label in (({"X-Forwarded-Proto": "http", "HTTPS": "off"}, "http"), ({"Host": "www.sad56.ru"}, "www")):
             n += 1
             code, loc, _, _ = get(args.base, args.host, "/contacts/", hdr)
             if code != 301 or loc != SITE + "/contacts/":

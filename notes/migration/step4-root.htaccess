@@ -1,0 +1,83 @@
+# sad56.ru, переезд (10.12.2026), этап 3 шаг 4: страницы отдаются статикой (папки с index.html),
+# сверху правила нового сайта (www, 301 по карте адресов, слеш), ниже WordPress как был.
+# Откат: вернуть файл из копии ~/backup-htaccess-20261210-step4.txt и очистить кэш WP Super Cache.
+
+DirectoryIndex index.html index.php
+AddDefaultCharset utf-8
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # www.sad56.ru -> sad56.ru (один адрес для поисковиков)
+  RewriteCond %{HTTP_HOST} ^www\. [NC]
+  RewriteRule ^ https://sad56.ru%{REQUEST_URI} [L,R=301]
+
+  # /index.html и / одна страница
+  RewriteCond %{THE_REQUEST} \s/index\.html[\s?]
+  RewriteRule ^index\.html$ https://sad56.ru/ [L,R=301]
+  RewriteCond %{THE_REQUEST} \s/(.+/)index\.html[\s?]
+  RewriteRule ^ https://sad56.ru/%1 [L,R=301]
+
+  # 301 по карте адресов (раздел 3)
+  RewriteRule ^author/amc_admin/?$ https://sad56.ru/doctors/ [L,R=301]
+  RewriteRule ^articles/390/?$ https://sad56.ru/articles/ [L,R=301]
+  RewriteRule ^articles/page/[0-9]+/?$ https://sad56.ru/articles/ [L,R=301]
+  RewriteRule ^articles/(.+/)?feed/?$ https://sad56.ru/articles/ [L,R=301]
+  RewriteRule ^(.+/)?feed/?$ https://sad56.ru/ [L,R=301]
+  RewriteRule ^page/[0-9]+/?$ https://sad56.ru/ [L,R=301]
+  # карты сайта WordPress (Yoast): sitemap_index.xml, page-sitemap.xml и т.п.
+  RewriteRule ^sitemap_index\.xml$ https://sad56.ru/sitemap.xml [L,R=301]
+  RewriteRule ^[a-z_-]+-sitemap[0-9]*\.xml$ https://sad56.ru/sitemap.xml [L,R=301]
+
+  # адрес папки без слеша -> со слешем, сразу на https (как было в WordPress).
+  # Своё правило, а не DirectorySlash: тот за nginx отправил бы на http.
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^(.*[^/])$ https://sad56.ru/$1/ [L,R=301]
+</IfModule>
+
+# Стили, скрипты и страницы меняются под тем же именем: браузер хранит,
+# но сверяет с сервером (короткий 304). Картинки, видео и шрифты 30 дней.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(css|js|html)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  <FilesMatch "\.(jpg|jpeg|png|webp|gif|svg|ico|mp4|woff2|pdf)$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
+</IfModule>
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType image/jpeg "access plus 30 days"
+  ExpiresByType image/png "access plus 30 days"
+  ExpiresByType image/webp "access plus 30 days"
+  ExpiresByType image/svg+xml "access plus 30 days"
+  ExpiresByType video/mp4 "access plus 30 days"
+  ExpiresByType font/woff2 "access plus 30 days"
+</IfModule>
+
+# Сжатие текста (gzip)
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/plain text/xml application/xml application/javascript application/json image/svg+xml
+</IfModule>
+
+# BEGIN WordPress
+# Директивы (строки) между `BEGIN WordPress` и `END WordPress`
+# созданы автоматически и подлежат изменению только через фильтры WordPress.
+# Сделанные вручную изменения между этими маркерами будут перезаписаны.
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+RewriteBase /
+RewriteRule ^index\.php$ - [L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule . /index.php [L]
+</IfModule>
+
+# END WordPress
+
+RewriteEngine on
+SetEnvIf X-Forwarded-Proto https SERVER_PORT=443
+SetEnvIf X-Forwarded-Proto https HTTPS=on
+RewriteCond %{HTTP:HTTPS} !=on [NC]
+RewriteRule ^(.*)$ https://%{SERVER_NAME}%{REQUEST_URI} [R=301,L]
