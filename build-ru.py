@@ -17,6 +17,7 @@ sad56.ru, лежит в ru/.
   на телефоне (ru/assets/css/ru.css);
 - блога spb здесь нет: ссылки на статьи spb становятся обычным текстом.
 """
+import json
 import os
 import re
 import shutil
@@ -649,6 +650,119 @@ def build_home(chrome, services, ctx):
     write("index.html", page)
 
 
+
+# Главная sad56.ru = главная spb (решение владельца 10.12.2026: «сделать всё, что было, точно так же»):
+# видео в первом экране, полоса с цифрами, «Почему вы выбираете нас», «Мы с вами уже 30 лет»,
+# врачи с анимацией в окне, фото центра, отзывы, цены, услуги, «Полезно знать», вопросы, курение, контакты.
+# Меняется только то, что требует sad56.ru: шапка/подвал, счётчики, title и H1 с названием центра,
+# оба номера, часы центра, статьи sad56.ru вместо блога spb, без обещаний результата.
+HOME_TITLE = "Академический Медицинский Центр на Садовой, 56 | Лечение алкоголизма в СПб"
+HOME_DESC = ("Академический Медицинский Центр на Садовой, 56 в Санкт-Петербурге с 1992 года: лечение алкоголизма, "
+             "вывод из запоя, кодирование, помощь при курении. Анонимно. Запись и выезд врача на дом круглосуточно.")
+# (картинка блога spb, рубрика, статья sad56.ru)
+HOME_READS = [
+    ("assets/img/blog/stadii-alkogolizma-800.jpg", "Алкоголизм", "kogda-neobhodimo-lechenie-alkogolizma"),
+    ("assets/img/blog/kak-ugovorit-lechitsya-800.jpg", "Лечение", "etapy-lecheniya-alkogolizma"),
+    ("assets/img/blog/kak-snyat-pohmele-800.jpg", "Запой", "kak-vyvesti-iz-zapoya"),
+    ("assets/img/blog/podgotovka-k-kodirovaniyu-800.jpg", "Кодирование", "zakodirovatsya-ot-alkogolya"),
+    ("assets/img/blog/sryv-posle-kodirovaniya-m-800.jpg", "Кодирование", "lechenie-alkogolizma-esperal"),
+    ("assets/img/blog/sozavisimost-800.jpg", "Близким", "sozavisimost-pri-alkogolizme"),
+]
+# точечные правки текста главной spb (строка должна найтись ровно столько раз, сколько указано)
+HOME_TEXT = [
+    # H1 и надпись над ним: название центра в H1 (по нему ищут), вид тот же
+    ('<span class="eyebrow">Академический Медицинский Центр · с 1992 года</span>',
+     '<span class="eyebrow">Клиника лечения зависимостей · с 1992 года</span>', 1),
+    ('<h1 class="display hero-h1">Клиника лечения зависимостей <span class="accent">в Санкт-Петербурге</span></h1>',
+     '<h1 class="display hero-h1">Академический Медицинский Центр <span class="accent">на Садовой, 56</span></h1>', 1),
+    # без обещаний результата
+    (" Мы делаем все, чтобы лечение алкоголизма дало ожидаемый результат.", "", 1),
+    ("<h3>Эффективная помощь</h3>", "<h3>Индивидуальный подход</h3>", 1),
+    ('<h2 class="h2">Эти люди уже смогли</h2>', '<h2 class="h2">Что пишут пациенты</h2>', 1),
+    ("Мы используем эффективные методы отказа от алкогольной зависимости.",
+     "Мы используем разные методы лечения алкогольной зависимости.", 2),        # вопрос и его разметка FAQPage
+]
+HOURS_ROW = ('        <div class="contact-row">\n'
+             '          <span class="ic">%s</span>\n'
+             '          <div><b>Приём в центре</b><span class="val">Ежедневно с 9:00 до 17:00.</span></div>\n'
+             '        </div>\n')
+
+
+def home_reads(arts):
+    cards = []
+    for img, topic, slug in HOME_READS:
+        a = arts.get(slug)
+        if not a:
+            die("главная: нет статьи %s" % slug)
+        cards.append('<a class="post-card" href="/articles/%s/"><img class="post-card-img" src="/%s" alt="" width="800" '
+                     'height="450" loading="lazy"><span class="post-topic">%s</span><h3>%s</h3><p>%s</p></a>'
+                     % (slug, img, ESC(topic), ESC(a["title"]), ESC(a["description"])))
+    return ('<section class="section soft">\n  <div class="container">\n    <div class="section-head">\n'
+            '      <span class="eyebrow">Статьи</span>\n      <h2 class="h2">Полезно знать</h2>\n    </div>\n'
+            '    <div class="blog-grid">%s</div>\n'
+            '    <p style="margin-top:28px"><a class="btn btn-ghost btn-lg" href="/articles/">Все статьи</a></p>\n'
+            '  </div>\n</section>' % "".join(cards))
+
+
+def build_home_spb(chrome, arts, report):
+    s = read("index.html")
+    for old, new, cnt in HOME_TEXT:
+        if s.count(old) != cnt:
+            die("главная spb изменилась, не нашёл (%d раз): %s" % (cnt, old[:70]))
+        s = s.replace(old, new)
+    # title, description, og, twitter
+    spb_title = re.search(r"<title>(.*?)</title>", s).group(1)
+    spb_desc = re.search(r'<meta name="description" content="([^"]*)"', s).group(1)
+    if s.count(spb_title) != 3 or s.count(spb_desc) != 3:
+        die("главная spb: title/description не в трёх местах (title, og, twitter)")
+    s = s.replace(spb_title, ESC(HOME_TITLE)).replace(spb_desc, ESC(HOME_DESC))
+    # разметка: клиника sad56.ru вместо spb, вопросы-ответы (FAQPage) оставляем
+    clinic = re.compile(r'  <script type="application/ld\+json">\n\{\n  "@context": "https://schema.org",\n  "@type": "MedicalClinic".*?</script>\n', re.S)
+    jsonld = {"@context": "https://schema.org", "@graph": [
+        clinic_ld(),
+        {"@type": "WebSite", "@id": SITE + "#site", "url": SITE, "name": "Академический Медицинский Центр",
+         "inLanguage": "ru", "publisher": {"@id": SITE + "#clinic"}}]}
+    s, n = clinic.subn(lambda m: '  <script type="application/ld+json">\n%s\n  </script>\n'
+                      % json.dumps(jsonld, ensure_ascii=False, indent=2), s, count=1)
+    if n != 1:
+        die("главная spb: не нашёл разметку MedicalClinic")
+    # второй номер в первом экране
+    first = '<a class="btn btn-ghost btn-lg" href="tel:+78123144482">(812) 314-44-82</a>'
+    if s.count(first) != 1:
+        die("главная spb: не нашёл номер в первом экране")
+    s = s.replace(first, first + '\n        <a class="btn btn-ghost btn-lg" href="tel:%s">%s</a>' % (PHONE2_TEL, PHONE2))
+    # часы центра в контактах
+    row = re.search(r'        <div class="contact-row">\n          <span class="ic">(<svg[^\n]*?<circle cx="12" cy="12" r="10"/>'
+                    r'<polyline points="12 6 12 12 16 14"/></svg>)</span>\n          <div><b>Запись и выезд врача</b>', s)
+    if not row:
+        die("главная spb: не нашёл строку «Запись и выезд врача» в контактах")
+    s = s[:row.start()] + HOURS_ROW % row.group(1) + s[row.start():]
+    # карточки на главной из /admin/: часы sad56.ru
+    s = re.sub(r"Оперативная помощь специалистов в центре, круглосуточно\.|Помощь в центре ежедневно, выезд врача на дом круглосуточно\.",
+               "Помощь в центре ежедневно с 9:00 до 17:00, выезд врача на дом круглосуточно.", s)
+    # «Полезно знать»: статьи sad56.ru
+    s, n = re.subn(r"<!-- home-blog:start -->.*?<!-- home-blog:end -->",
+                   lambda m: "<!-- home-blog:start -->\n" + home_reads(arts) + "\n<!-- home-blog:end -->", s, flags=re.S)
+    if n != 1:
+        die("главная spb: нет блока home-blog")
+    # анимация врачей: адреса от корня (их не трогает relink, и copy_assets должен их увидеть)
+    s = re.sub(r'\b(data-anim|data-poster)="assets/', r'\1="/assets/', s)
+    # окно врача (с анимацией) стоит на spb после подвала: переносим его в подвал sad56.ru
+    dm = re.search(r'<div class="modal doc-modal" id="doctor-modal".*?\n</div>\n', s, re.S)
+    if not dm:
+        die("главная spb: нет окна врача")
+    top, bottom = chrome
+    anchor = '<div class="modal" id="callback-modal"'
+    if bottom.count(anchor) != 1:
+        die("подвал sad56.ru: нет окна звонка")
+    bottom = bottom.replace(anchor, dm.group(0) + "\n" + anchor, 1)
+    s = swap_chrome(s, (top, bottom), "/")
+    s = fix_head(s)
+    s = unwrap_links(s, report)
+    s = relink(ru_texts(s))
+    write("index.html", s)
+
+
 def build_doctors(chrome, ctx):
     url = SITE + "doctors/"
     items = [("Главная", "/"), ("Врачи", "/doctors/")]
@@ -1014,13 +1128,13 @@ def build_ru_pages(chrome, report):
     articles, services = load_sources()
     ctx = RuCtx("/", "live", articles, prices, services)
     live = [a for a in services.values() if a["status"] == "approved"]
-    build_home(chrome, live, ctx)
+    arts = load_ru_articles()
+    build_home_spb(chrome, arts, report)     # главная как на spb (раньше build_home по своему шаблону)
     build_doctors(chrome, ctx)
     build_ganzha(chrome, ctx, articles)
     build_reviews(chrome)
     build_contacts(chrome)
     build_uslugi_index(chrome, live, ctx)
-    arts = load_ru_articles()
     build_articles(chrome, ctx)
     return live, arts, prices
 
@@ -1034,7 +1148,7 @@ def copy_assets(report):
         for f in files:
             if f.endswith((".html", ".css")):
                 s = open(os.path.join(dirpath, f), encoding="utf-8").read()
-                for u in re.findall(r'(?:href|src|poster)="(/[^"#?]+)', s) + \
+                for u in re.findall(r'(?:href|src|poster|data-anim|data-poster)="(/[^"#?]+)', s) + \
                         re.findall(r'srcset="([^"]+)"', s) + re.findall(r"url\(['\"]?(/?[^)'\"]+)", s) + \
                         re.findall(r'https://sad56\.ru(/assets/[^"\'\s<>),]+)', s):
                     for part in re.split(r",\s*", u):
