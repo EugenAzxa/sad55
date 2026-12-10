@@ -15,13 +15,6 @@ AddDefaultCharset utf-8
   RewriteCond %{HTTP_HOST} ^www\. [NC]
   RewriteRule ^ https://sad56.ru%{REQUEST_URI} [L,R=301]
 
-  # http -> https. Перед Apache стоит nginx и разбирает TLS сам, поэтому
-  # %{HTTPS} бывает пустым и на защищённом соединении: смотрим оба признака,
-  # иначе будет вечная петля.
-  RewriteCond %{HTTPS} !=on
-  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
-  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
-
   # /index.html и / одна страница
   RewriteCond %{THE_REQUEST} \s/index\.html[\s?]
   RewriteRule ^index\.html$ https://sad56.ru/ [L,R=301]
@@ -43,6 +36,14 @@ AddDefaultCharset utf-8
   # Своё правило, а не DirectorySlash: тот за nginx отправил бы на http.
   RewriteCond %{REQUEST_FILENAME} -d
   RewriteRule ^(.*[^/])$ https://sad56.ru/$1/ [L,R=301]
+
+  # остальное: http -> https (правила выше уже ведут сразу на https, одним переходом).
+  # http -> https. Перед Apache стоит nginx и разбирает TLS сам, поэтому
+  # %{HTTPS} бывает пустым и на защищённом соединении: смотрим оба признака,
+  # иначе будет вечная петля.
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 </IfModule>
 
 # Стили, скрипты и страницы меняются под тем же именем: браузер хранит,
