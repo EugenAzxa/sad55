@@ -52,3 +52,10 @@
 }
 .doc-card h3 a { color: inherit; }
 .doc-card a.doc-photo { display: block; }
+
+/* таблицы с текстом в старых статьях: переносим строки, без ширины прайса */
+.ptable.ru-table { min-width: 0; }
+.ptable.ru-table td:last-child { text-align: left; font-weight: 400; white-space: normal; }
+.ptable.ru-table td, .ptable.ru-table th { padding-left: 12px; padding-right: 12px; }
+.ptable.ru-table td, .ptable.ru-table th { hyphens: auto; overflow-wrap: anywhere; }
+@media (max-width: 600px) { .ptable.ru-table { font-size: 0.9rem; } .ptable.ru-table th { letter-spacing: 0.04em; } }

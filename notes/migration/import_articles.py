@@ -7,6 +7,7 @@
 
     python3 notes/migration/import_articles.py            создать недостающие .md
     python3 notes/migration/import_articles.py --force    перезаписать все (ручные правки пропадут!)
+    python3 notes/migration/import_articles.py --only a,b перезаписать только эти
 
 После импорта исходники правятся руками (цены токенами, оба номера, без обещаний результата),
 поэтому без --force существующие файлы не трогаются.
@@ -42,6 +43,8 @@ def table_md(t):
 
 def body_md(c):
     out = []
+    # в части статей абзацы набраны <div> без <p>: самые внутренние такие div считаем абзацами
+    c = re.sub(r"<div[^>]*>((?:(?!<div\b|</div>|<p\b|<h\d|<ul|<ol|<table).)*)</div>", r"<p>\1</p>", c, flags=re.S)
     for m in re.finditer(r"<(p|h[2-6]|ul|ol|table)\b[^>]*>(.*?)</\1>", c, re.S):
         tag, inner = m.group(1), m.group(2)
         if tag == "p":
@@ -58,7 +61,14 @@ def body_md(c):
             out.append("\n".join((mark or "%d. " % (i + 1)) + it for i, it in enumerate(items) if it))
         else:
             out.append(table_md(m.group(0)))
-    return "\n\n".join(out) + "\n"
+    # соседние абзацы «1. ...», «2. ...» склеиваем в один список, иначе нумерация начнётся заново
+    merged = []
+    for b in out:
+        if merged and re.match(r"\d+\. ", b) and re.match(r"\d+\. ", merged[-1].splitlines()[-1]):
+            merged[-1] += "\n" + b
+        else:
+            merged.append(b)
+    return "\n\n".join(merged) + "\n"
 
 
 def describe(md):
@@ -79,6 +89,9 @@ def describe(md):
 
 def main():
     force = "--force" in sys.argv
+    only = set()
+    if "--only" in sys.argv:       # --only slug1,slug2: перезаписать только эти
+        only = set(sys.argv[sys.argv.index("--only") + 1].split(","))
     os.makedirs(OUT, exist_ok=True)
     rows = json.load(open(os.path.join(OLD, "pages.json"), encoding="utf-8"))
     made = kept = 0
@@ -88,7 +101,9 @@ def main():
             continue
         slug = p.strip("/").split("/")[-1]
         path = os.path.join(OUT, slug + ".md")
-        if os.path.exists(path) and not force:
+        if only and slug not in only:
+            continue
+        if os.path.exists(path) and not force and not only:
             kept += 1
             continue
         s = open(os.path.join(OLD, "html", r["file"] + ".html"), encoding="utf-8").read()

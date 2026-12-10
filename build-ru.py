@@ -46,7 +46,7 @@ STATIC = {
 }
 # Адреса, которые собираются следующими шагами этапа 1 (пока их нет в dist-ru,
 # проверка ссылок не считает их ошибкой, но пишет в отчёт).
-PENDING = {"/articles/"}
+PENDING = set()
 
 # Ссылки spb -> sad56.ru. Всё, чего тут нет и что ведёт на страницу spb,
 # на sad56.ru превращается в текст без ссылки.
@@ -811,6 +811,151 @@ def build_contacts(chrome):
                                          "с 9:00 до 17:00, запись круглосуточно.", jsonld, main, "/contacts/"))
 
 
+# ---------- статьи /articles/<slug>/ (старые адреса WordPress) ----------
+
+ART_SRC = os.path.join(ROOT, "articles-ru-src")
+PRESS_NAME = "Пресс-служба Академического медицинского центра"   # решение владельца 10.12
+PRESS_LD = {"@type": "Organization", "name": PRESS_NAME, "url": SITE,
+            "parentOrganization": {"@id": SITE + "#clinic"}}
+DISCLAIMER = ("Статья носит справочный характер и не заменяет консультацию врача. "
+              "Имеются противопоказания. Необходима консультация специалиста.")
+
+
+def md_tables(body, ctx):
+    """Таблицы | a | b | из старых статей: blog.render_body их не знает, рисуем сами."""
+    tables, out, cur = [], [], []
+    for line in body.splitlines() + [""]:
+        if line.startswith("|"):
+            cur.append([c.strip() for c in line.strip().strip("|").split("|")])
+            continue
+        if cur:
+            head, rows = cur[0], cur[1:]
+            html = ['<div class="ptable-wrap"><table class="ptable ru-table"><thead><tr>%s</tr></thead><tbody>' %
+                    "".join("<th>%s</th>" % blog.inline(c, ctx) for c in head)]
+            html += ["<tr>%s</tr>" % "".join("<td>%s</td>" % blog.inline(c, ctx) for c in r) for r in rows]
+            html.append("</tbody></table></div>")
+            tables.append("".join(html))
+            out += ["", "RUTABLE%d" % (len(tables) - 1), ""]
+            cur = []
+        out.append(line)
+    return "\n".join(out), tables
+
+
+def load_ru_articles():
+    arts = {}
+    for f in sorted(os.listdir(ART_SRC)):
+        if f.endswith(".md"):
+            a = blog.parse_source(os.path.join(ART_SRC, f), ("slug", "title", "description", "status", "published", "updated"))
+            if a["slug"] + ".md" != f:
+                die("%s: slug не совпадает с именем файла" % f)
+            arts[a["slug"]] = a
+    return arts
+
+
+def article_ru(a, arts, ctx, chrome):
+    path = "/articles/%s/" % a["slug"]
+    url = SITE.rstrip("/") + path
+    src, tables = md_tables(a["body"], ctx)
+    body, toc, _, words, _, _, _ = blog.render_body(src, ctx)
+    for i, t in enumerate(tables):
+        if "<p>RUTABLE%d</p>" % i not in body:
+            die("%s: не встала таблица %d" % (a["slug"], i))
+        body = body.replace("<p>RUTABLE%d</p>" % i, t)
+    body = blog.add_price_promise(body)
+    minutes = max(1, round(words / 180))
+    items = [("Главная", "/"), ("Статьи", "/articles/"), (a["title"], path)]
+    related = []
+    for slug in a["related"]:
+        r = arts.get(slug)
+        if r:
+            related.append('<a class="post-card" href="/articles/%s/"><span class="post-topic">Статья</span><h3>%s</h3><p>%s</p></a>'
+                           % (slug, ESC(r["title"]), ESC(r["description"])))
+    related_html = ""
+    if related:
+        related_html = """<section class="section soft-sec">
+  <div class="container">
+    <h2 class="h2">Читать дальше</h2>
+    <div class="blog-grid">{cards}</div>
+  </div>
+</section>""".format(cards="".join(related))
+    main = """<section class="page-hero post-hero">
+  <span class="emblem-float ef-a" aria-hidden="true"></span>
+  <span class="emblem-float ef-b" aria-hidden="true"></span>
+  <div class="container post-narrow">
+    {crumbs}
+    <span class="eyebrow">Статья</span>
+    <h1 class="post-title">{h1}</h1>
+    <div class="post-byline">
+      <img src="/assets/img/author-amc.svg" alt="" width="48" height="48">
+      <div><b>{press}</b><span>Опубликовано {pub}, обновлено {upd}</span></div>
+      <div class="post-when"><span>{mins} {mword} чтения</span></div>
+    </div>
+  </div>
+</section>
+<section class="section post-section">
+  <div class="container post-narrow">
+    <article class="prose">
+{body}
+    </article>
+    <p class="post-disclaimer">{disc}</p>
+    {cta}
+  </div>
+</section>
+{related}""".format(crumbs=crumbs_html(items), h1=ESC(a["title"]), press=PRESS_NAME,
+                    pub=blog.ru_date(a["published"]), upd=blog.ru_date(a["updated"]),
+                    mins=minutes, mword=blog.plural(minutes, "минута", "минуты", "минут"),
+                    body=body, disc=DISCLAIMER, cta=blog.call_card(), related=related_html)
+    jsonld = {"@context": "https://schema.org", "@graph": [
+        {"@type": "MedicalWebPage", "@id": url, "url": url, "name": a["title"], "inLanguage": "ru",
+         "mainEntity": {"@id": url + "#article"}, "breadcrumb": {"@id": url + "#crumbs"}},
+        {"@type": "Article", "@id": url + "#article", "headline": a["title"], "description": a["description"],
+         "inLanguage": "ru", "wordCount": words, "datePublished": a["published"], "dateModified": a["updated"],
+         "author": PRESS_LD, "publisher": {"@id": SITE + "#clinic"}, "mainEntityOfPage": url,
+         "image": SITE + "assets/img/og-cover.jpg"},
+        clinic_ld(), crumbs(items, url)]}
+    page = ru_page(chrome, path, "%s | Академический Медицинский Центр" % a["title"], a["description"],
+                   jsonld, main, "/articles/")
+    page = page.replace('<meta property="og:type" content="website">', '<meta property="og:type" content="article">')
+    write(out_rel(path), second_phone_buttons(page))
+
+
+def build_articles(chrome, ctx):
+    arts = load_ru_articles()
+    live = [a for a in arts.values() if a["status"] == "approved"]
+    for a in live:
+        article_ru(a, arts, ctx, chrome)
+    live.sort(key=lambda a: (a["published"], a["title"]), reverse=True)
+    cards = "".join('<a class="post-card" href="/articles/%s/"><span class="post-topic">%s</span><h3>%s</h3><p>%s</p></a>'
+                    % (a["slug"], blog.ru_date(a["published"]), ESC(a["title"]), ESC(a["description"])) for a in live)
+    items = [("Главная", "/"), ("Статьи", "/articles/")]
+    url = SITE + "articles/"
+    main = """<section class="page-hero">
+  <span class="emblem-float ef-a" aria-hidden="true"></span>
+  <span class="emblem-float ef-b" aria-hidden="true"></span>
+  <div class="container">
+    {crumbs}
+    <h1 class="display" style="font-size:clamp(2rem,4.4vw,3.2rem)">Статьи</h1>
+    <p class="lead">Статьи Академического Медицинского Центра об алкогольной и никотиновой зависимости, выводе из запоя и лечении.</p>
+  </div>
+</section>
+<section class="section" style="padding-top:clamp(10px,3vh,30px)">
+  <div class="container">
+    <div class="blog-grid">{cards}</div>
+    <p class="post-disclaimer" style="margin-top:28px">{disc}</p>
+  </div>
+</section>""".format(crumbs=crumbs_html(items), cards=cards, disc=DISCLAIMER)
+    jsonld = {"@context": "https://schema.org", "@graph": [
+        {"@type": "CollectionPage", "@id": url, "url": url, "name": "Статьи", "inLanguage": "ru",
+         "about": {"@id": SITE + "#clinic"}, "breadcrumb": {"@id": url + "#crumbs"},
+         "hasPart": [{"@id": SITE + "articles/%s/#article" % a["slug"]} for a in live]},
+        crumbs(items, url)]}
+    write("articles/index.html", ru_page(chrome, "/articles/", "Статьи | Академический Медицинский Центр",
+                                         "Статьи Академического Медицинского Центра на Садовой, 56 об алкогольной "
+                                         "зависимости, выводе из запоя, кодировании и отказе от курения.",
+                                         jsonld, main, "/articles/"))
+    return live
+
+
 def build_ru_pages(chrome, report):
     prices = blog.load_prices()
     articles, services = load_sources()
@@ -821,6 +966,7 @@ def build_ru_pages(chrome, report):
     build_ganzha(chrome, ctx, articles)
     build_reviews(chrome)
     build_contacts(chrome)
+    build_articles(chrome, ctx)
 
 
 # ---------- файлы ----------
@@ -890,6 +1036,8 @@ def check(report):
             errors.append("%s: нет обоих номеров" % rel)
         if "Имеются противопоказания. Необходима консультация специалиста." not in s:
             errors.append("%s: нет приписки о противопоказаниях" % rel)
+        if "973-27-03" in s:
+            errors.append("%s: третий номер (812) 973-27-03 (решение 10.12: только два номера)" % rel)
         if "в центре, круглосуточно" in s:
             errors.append("%s: «в центре, круглосуточно» (центр работает 9:00-17:00)" % rel)
         if rel == "privacy-policy/index.html" and ("дневник" in s or "Вебвизор) выключена" in s):
