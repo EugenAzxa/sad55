@@ -46,7 +46,7 @@ STATIC = {
 }
 # Адреса, которые собираются следующими шагами этапа 1 (пока их нет в dist-ru,
 # проверка ссылок не считает их ошибкой, но пишет в отчёт).
-PENDING = {"/", "/contacts/", "/doctors/", "/reviews/", "/articles/", "/doctors/ganzha-oleg-vladimirovich/"}
+PENDING = {"/articles/"}
 
 # Ссылки spb -> sad56.ru. Всё, чего тут нет и что ведёт на страницу spb,
 # на sad56.ru превращается в текст без ссылки.
@@ -90,6 +90,15 @@ COUNTERS_BODY = ('<noscript><div><img src="https://mc.yandex.ru/watch/114892093"
                  '<div><img src="https://mc.yandex.ru/watch/88937387" style="position:absolute; left:-9999px;" alt="" /></div></noscript>')
 
 ICON_PHONE = blog.ICON_PHONE
+
+# Часы центра на sad56.ru (решение владельца 10.12): ежедневно 9:00-17:00. На spb пишем
+# «по предварительной записи»; здесь та же фраза везде меняется на часы.
+HOURS_SPB = "ежедневно по предварительной записи"
+HOURS_RU = "ежедневно с 9:00 до 17:00"
+
+
+def ru_texts(s):
+    return s.replace(HOURS_SPB, HOURS_RU)
 
 
 def die(msg):
@@ -228,7 +237,7 @@ def ru_chrome():
                             '<button type="button" class="ru-callbar" data-open-modal>%sПозвонить</button>\n\n'
                             '<footer class="footer">' % ICON_PHONE, 1)
     top = top.replace(' class="active"', "")
-    return top, bottom
+    return ru_texts(top), ru_texts(bottom)
 
 
 def mark_active(fragment, href):
@@ -278,7 +287,7 @@ def build_static(chrome, report):
         s = swap_chrome(s, chrome, url)
         s = fix_head(s)
         s = unwrap_links(s, report)
-        s = relink(s)
+        s = relink(ru_texts(s))
         write(out_rel(url), s)
 
 
@@ -336,9 +345,448 @@ def build_services(chrome, report):
         page = fix_head(page)
         page = second_phone_buttons(page)
         page = unwrap_links(page, report)
-        page = relink(page)
+        page = relink(ru_texts(page))
         write("uslugi/%s/index.html" % a["slug"], page)
     return live
+
+
+# ---------- страницы, которые есть только у sad56.ru ----------
+
+ESC = blog.esc
+ARROW = blog.ICON_ARROW
+GEO = (59.922357, 30.307427)          # центр по Яндекс Картам (STATUS, 03.11)
+MAPS_URL = "https://yandex.ru/maps/org/akademicheskiy_meditsinskiy_tsentr/1104877901/"
+MAP_IMG = ("https://static-maps.yandex.ru/1.x/?ll=%s,%s&z=16&size=650,450&l=map&pt=%s,%s,pm2rdl&lang=ru_RU"
+           % (GEO[1], GEO[0], GEO[1], GEO[0]))
+ADDRESS = "Санкт-Петербург, ул. Садовая, д. 56 / Вознесенский пр., д. 45"
+GANZHA_URL = "/doctors/ganzha-oleg-vladimirovich/"
+DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
+# Врачи. Фото Немчанинова и Соколова настоящие, со старого sad56.ru (uploads/2021/03);
+# на spb стоят переделанные. Ганжа приём не ведёт (владелец, 10.12): без записи к нему.
+DOCTORS = [
+    {"slug": "ganzha-oleg-vladimirovich", "people": None, "name": "Ганжа Олег Владимирович",
+     "role": "Основатель центра", "spec": "Психиатр-нарколог, психотерапевт. Основал центр в 1992 году.",
+     "photo": "/assets/img/doctor-ganzha.jpg", "founder": True},
+    {"slug": "nemchaninov-gleb-grigorevich", "people": "nemchaninov", "name": "Немчанинов Глеб Григорьевич",
+     "role": "Главный врач", "spec": "Психиатр-нарколог, психиатр, психотерапевт.",
+     "photo": "/assets/img/doctors/nemchaninov.jpg", "photo_wh": (1024, 683),
+     "dirs": ["Интегративная психотерапия", "Гештальт-психотерапия", "Позитивная психотерапия",
+              "Психосинтез у больных алкоголизмом"]},
+    {"slug": "sokolov-andrej-vladimirovich", "people": "sokolov", "name": "Соколов Андрей Владимирович",
+     "role": "Заместитель главного врача", "spec": "Ведущий терапевт, невролог клиники.",
+     "photo": "/assets/img/doctors/sokolov.jpg", "photo_wh": (1024, 768),
+     "dirs": ["Неврологические расстройства у больных алкоголизмом",
+              "Терапевтические расстройства у больных алкоголизмом"]},
+]
+
+# Отзывы: тексты со старого sad56.ru как есть (адреса тоже старые).
+REVIEWS = [
+    {"slug": "lechenie-proshlo-uspeshno", "name": "Антон", "age": "52 года", "title": "Лечение прошло успешно",
+     "color": "#f5553f,#e03a24",
+     "text": "Лечение прошло успешно, не скажу, что было очень легко, но обстановка и специалисты мне очень помогли. "
+             "Отдельное спасибо Олегу Владимировичу, который направлял меня и поддерживал. На сегодняшний день я не пью "
+             "уже 11 лет и не представляю как мог вообще пить алкоголь. Спасибо, что спасаете людей."},
+    {"slug": "ya-lechilas-ot-alkogolizma-v-2016-godu", "name": "Ольга", "age": "35 лет",
+     "title": "Я лечилась от алкоголизма в 2016 году", "color": "#671cfd,#9257ff",
+     "text": "Я лечилась от алкоголизма в 2016 году. Очень благодарна всем за помощь. Вы спасли нам жизнь, как хорошо "
+             "жить и не употреблять алкоголь. Вы спасли мою семью. Я желаю всем здоровье, счастья, удачи!"},
+    {"slug": "lechilsya-v-fevrale-proshlogo-goda-ot-alkogolya", "name": "Валентин", "age": "47 лет",
+     "title": "Лечился в феврале прошлого года от алкоголя", "color": "#101010,#4a4a4a",
+     "text": "Лечился в феврале прошлого года от алкоголя. Были запои, агрессия, нервные срывы. Я думал, что сам могу "
+             "справиться, но после двух попыток бросить каждый раз напивался до чертиков и не мог остановится неделями. "
+             "В центр меня привела жена, ей было очень сложно со мной. Хочу сказать большое спасибо врачам, которые дали "
+             "мне второй шанс на новую жизнь без зависимости. Прошел всего-лишь год, но у меня чувство будто я помолодел "
+             "лет на 20. Спасибо большое врачам!"},
+    {"slug": "moya-mama-lechilas-ot-alkogolnoj-zavisimosti-v-2007-godu", "name": "Владимир", "age": "28 лет",
+     "title": "Моя мама лечилась от алкогольной зависимости в 2007 году", "color": "#0e7ec0,#57b4ea",
+     "text": "Моя мама лечилась от алкогольной зависимости в 2007 году. Прошло 13 лет и она сорвалась. Приехали на "
+             "лечение, надеемся на хороший результат, так как предыдущий курс ей очень помог."},
+]
+
+FAQ = [
+    ("Это анонимно?", "Да. Лечение анонимное, на учёт не ставим. Фамилию можно не называть, данные о себе оставлять не нужно."),
+    ("Сколько стоит консультация?", "В день обращения консультация врача бесплатна. Цены на лечение есть в "
+     '<a href="/price-and-services/">прайс-листе</a>. Стоимость услуг не будет выше той, которую озвучили вам по телефону.'),
+    ("Когда работает центр?", "Центр на Садовой, 56 принимает ежедневно с 9:00 до 17:00. Позвонить, записаться и вызвать "
+     "врача на дом можно круглосуточно."),
+    ("Можно ли вызвать врача ночью?", "Да. Врач выезжает на дом по Санкт-Петербургу и Ленинградской области в любое время. "
+     "Ночью выезд стоит дороже, цены по времени суток есть в прайс-листе."),
+    ("Нужно ли записываться заранее?", "Лучше позвонить перед визитом: диспетчер запишет на удобное время и ответит на вопросы."),
+    ("Лечите ли вы подростков?", "Нет, центр работает только со взрослыми пациентами."),
+]
+
+STARS = "".join('<svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1L12 2Z"/></svg>' for _ in range(5))
+QUOTE = '<span class="quote"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 7H6a3 3 0 0 0-3 3v4a3 3 0 0 0 3 3h2a1 1 0 0 0 1-1v-3H6v-3h4V7Zm11 0h-4a3 3 0 0 0-3 3v4a3 3 0 0 0 3 3h2a1 1 0 0 0 1-1v-3h-3v-3h4V7Z"/></svg></span>'
+
+
+def clinic_ld():
+    """MedicalClinic sad56.ru (по образцу разметки главной spb, с часами 9-17 и founder)."""
+    return {
+        "@type": "MedicalClinic", "@id": SITE + "#clinic",
+        "name": "Академический Медицинский Центр", "alternateName": "АМЦ",
+        "description": "Наркологическая клиника на Садовой, 56 в Санкт-Петербурге с 1992 года. Лечение алкогольной "
+                       "зависимости, кодирование, выведение из запоя, лечение табакокурения. Анонимно.",
+        "url": SITE, "logo": SITE + "assets/img/icon-512.png", "image": SITE + "assets/img/og-cover.jpg",
+        "telephone": "+7-812-314-44-82", "foundingDate": "1992", "currenciesAccepted": "RUB",
+        "address": {"@type": "PostalAddress", "streetAddress": "Садовая улица, 56", "addressLocality": "Санкт-Петербург",
+                    "addressRegion": "Санкт-Петербург", "postalCode": "190068", "addressCountry": "RU"},
+        "geo": {"@type": "GeoCoordinates", "latitude": GEO[0], "longitude": GEO[1]},
+        "hasMap": MAPS_URL,
+        "openingHoursSpecification": [{"@type": "OpeningHoursSpecification", "dayOfWeek": DAYS,
+                                       "opens": "09:00", "closes": "17:00"}],
+        "contactPoint": [
+            {"@type": "ContactPoint", "telephone": "+7-812-314-44-82", "contactType": "reservations",
+             "description": "Запись и выезд врача на дом круглосуточно", "availableLanguage": "Russian",
+             "hoursAvailable": {"@type": "OpeningHoursSpecification", "dayOfWeek": DAYS, "opens": "00:00", "closes": "23:59"}},
+            {"@type": "ContactPoint", "telephone": "+7-812-310-70-24", "contactType": "customer service",
+             "availableLanguage": "Russian"}],
+        "sameAs": [MAPS_URL, "https://2gis.ru/spb/firm/5348552838774330",
+                   "https://prodoctorov.ru/spb/lpu/48148-akademicheskiy-medicinskiy-centr/",
+                   "https://napopravku.ru/spb/clinics/akademicheskij-medicinskij-centr-na-sadovoj/"],
+        "medicalSpecialty": ["Psychiatric", "Addiction"],
+        "founder": {"@id": SITE + GANZHA_URL.lstrip("/") + "#person"},
+        "legalName": "ООО «Академическая Служба»", "taxID": "7826060486",
+        "identifier": [{"@type": "PropertyValue", "name": "ОГРН", "value": "1027810278990"},
+                       {"@type": "PropertyValue", "name": "Лицензия", "value": "78-01-002677"}],
+    }
+
+
+def crumbs(items, url):
+    bc = blog.crumbs_ld([(n, SITE.rstrip("/") + u) for n, u in items])
+    bc["@id"] = url + "#crumbs"
+    return bc
+
+
+def crumbs_html(items):
+    out = []
+    for n, (name, u) in enumerate(items):
+        out.append('<a href="%s">%s</a>' % (u, ESC(name)) if n < len(items) - 1 else "<span>%s</span>" % ESC(name))
+    return '<nav class="crumbs" aria-label="Навигация по разделам">%s</nav>' % "<span>/</span>".join(out)
+
+
+def ru_page(chrome, path, title, desc, jsonld, main, active=None, og_image="assets/img/og-cover.jpg"):
+    top, bottom = chrome
+    url = SITE.rstrip("/") + path
+    page = blog.head(title, desc, url, "/", og_image, jsonld)
+    page += mark_active(top, active) if active else top
+    page += "<main>\n" + main + "\n</main>\n"
+    page += blog.foot("/", bottom)
+    page = fix_head(page)
+    return relink(ru_texts(page))
+
+
+def call_buttons(primary_label=None):
+    first = ('<button class="btn btn-primary btn-lg" data-open-modal>%s%s</button>' % (ICON_PHONE, primary_label)
+             if primary_label else '<a class="btn btn-primary btn-lg" href="tel:%s">%s%s</a>' % (PHONE1_TEL, ICON_PHONE, PHONE1))
+    return '<div class="ru-call2">%s<a class="btn btn-ghost btn-lg" href="tel:%s">%s%s</a></div>' % (
+        first, PHONE2_TEL, ICON_PHONE, PHONE2) if not primary_label else \
+        '<div class="ru-call2">%s<a class="btn btn-ghost btn-lg" href="tel:%s">%s%s</a><a class="btn btn-ghost btn-lg" href="tel:%s">%s%s</a></div>' % (
+            first, PHONE1_TEL, ICON_PHONE, PHONE1, PHONE2_TEL, ICON_PHONE, PHONE2)
+
+
+def doctor_cards(docs):
+    cards = []
+    for d in docs:
+        href = "/doctors/%s/" % d["slug"]
+        cards.append("""<article class="doc-card">
+        <a class="doc-photo" href="{h}"><img src="{ph}" alt="{n}" loading="lazy" width="800" height="600"></a>
+        <div class="doc-body">
+          <span class="doc-role">{r}</span>
+          <h3><a href="{h}">{n}</a></h3>
+          <div class="doc-spec">{s}</div>
+          <a class="doc-open" href="{h}">{more}{arrow}</a>
+        </div>
+      </article>""".format(h=href, ph=d["photo"], n=ESC(d["name"]), r=ESC(d["role"]), s=ESC(d["spec"]),
+                           more="Об основателе" if d.get("founder") else "Подробнее о враче", arrow=ARROW))
+    return '    <div class="doc-grid">\n      %s\n    </div>' % "\n      ".join(cards)
+
+
+def review_cards(items):
+    cards = []
+    for r in items:
+        cards.append("""<article class="rev-card">
+        {q}
+        <div class="rev-head">
+          <span class="rev-ava" style="background:linear-gradient(135deg,{c})">{a}</span>
+          <div><b>{n}, {age}</b><span><a href="/reviews/{s}/">{t}</a></span></div>
+        </div>
+        <div class="rev-stars" aria-label="Оценка 5 из 5">{stars}</div>
+        <p>{text}</p>
+      </article>""".format(q=QUOTE, c=r["color"], a=r["name"][0], n=ESC(r["name"]), age=r["age"], s=r["slug"],
+                           t=ESC(r["title"]), stars=STARS, text=ESC(r["text"])))
+    return '    <div class="rev-grid">\n      %s\n    </div>' % "\n      ".join(cards)
+
+
+def faq_html(items):
+    out = []
+    for n, (q, a) in enumerate(items):
+        out.append("""<div class="faq-item{o}">
+        <button class="faq-q" aria-expanded="{e}">{q}<span class="plus">{plus}</span></button>
+        <div class="faq-a"><div class="faq-a-in">{a}</div></div>
+      </div>""".format(o=" open" if n == 0 else "", e="true" if n == 0 else "false", q=ESC(q), a=a, plus=blog.ICON_PLUS))
+    return '    <div class="faq">\n      %s\n    </div>' % "\n      ".join(out)
+
+
+def contacts_html(full=False):
+    extra = ""
+    if full:
+        extra = """
+        <div class="contact-row">
+          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2"/><path d="m10 22 1-6-2-3 1-4 3 2 2 3"/><path d="M8 11 6 13"/></svg></span>
+          <div><b>Как добраться</b><span class="val">Метро «Сенная площадь», «Садовая», «Спасская»: около 15 минут пешком по Садовой улице в сторону Театральной площади. Центр на углу Садовой улицы и Вознесенского проспекта. Автобус 50 от метро «Московская» до остановки «Вознесенский проспект».</span></div>
+        </div>
+        <div class="contact-row">
+          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg></span>
+          <div><b>Реквизиты</b><span class="val">ООО «Академическая Служба». ОГРН 1027810278990, ИНН 7826060486. Лицензия № 78-01-002677 от 06.04.2012, выдана Комитетом по здравоохранению Санкт-Петербурга. <a href="{n956}">Сведения по приказу №956н</a></span></div>
+        </div>""".replace("{n956}", ORDER_956N)
+    return """    <div class="contact-grid">
+      <div class="contact-card">
+        <div class="contact-row">
+          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></span>
+          <div><b>Адрес</b><span class="val">{addr}</span></div>
+        </div>
+        <div class="contact-row">
+          <span class="ic">{icon}</span>
+          <div><b>Телефоны</b>
+            <a href="tel:{t1}">{p1}</a><br>
+            <a href="tel:{t2}">{p2}</a>
+          </div>
+        </div>
+        <div class="contact-row">
+          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
+          <div><b>Часы работы</b><span class="val">Центр: ежедневно с 9:00 до 17:00.<br>Запись по телефону и выезд врача на дом: круглосуточно.</span></div>
+        </div>{extra}
+        <button class="btn btn-primary btn-lg" data-open-modal style="align-self:flex-start">{icon}Позвонить</button>
+      </div>
+      <a class="map-frame ru-map" href="{maps}" target="_blank" rel="noopener" aria-label="Открыть в Яндекс Картах: ул. Садовая, 56">
+        <img src="{img}" alt="Карта: Академический Медицинский Центр на углу Садовой улицы и Вознесенского проспекта" width="650" height="450" loading="lazy">
+        <span class="ru-map-btn">Открыть в Яндекс Картах</span>
+      </a>
+    </div>""".format(addr=ADDRESS, icon=ICON_PHONE, t1=PHONE1_TEL, p1=PHONE1, t2=PHONE2_TEL, p2=PHONE2,
+                     extra=extra, maps=MAPS_URL, img=ESC(MAP_IMG))
+
+
+def admin_block(name):
+    s = read("index.html")
+    m = re.search(r"<!-- admin:%s -->.*?<!-- /admin:%s -->" % (name, name), s, re.S)
+    if not m:
+        die("нет блока admin:%s в index.html" % name)
+    return m.group(0)
+
+
+def build_home(chrome, services, ctx):
+    t = open(os.path.join(RU_SRC, "pages", "index.html"), encoding="utf-8").read()
+    t = re.sub(r"\A<!--.*?-->\n", "", t, flags=re.S)
+    cards = sorted([a for a in services if not a.get("area")], key=lambda a: (int(a.get("order", 99)), a["slug"]))
+    home_cards = admin_block("home-cards").replace(
+        "Оперативная помощь специалистов в центре, круглосуточно.",
+        "Помощь в центре ежедневно с 9:00 до 17:00, выезд на дом круглосуточно.")
+    fill = {"{{ICON_PHONE}}": ICON_PHONE, "{{ADMIN_PROMO}}": "    " + admin_block("promo"),
+            "{{HOME_CARDS}}": home_cards, "{{USLUGI}}": blog.services_block(cards, ctx),
+            "{{DOCTORS}}": doctor_cards(DOCTORS), "{{REVIEWS}}": review_cards(REVIEWS),
+            "{{FAQ}}": faq_html(FAQ), "{{CONTACTS}}": contacts_html()}
+    for k, v in fill.items():
+        if k not in t:
+            die("в ru/pages/index.html нет метки %s" % k)
+        t = t.replace(k, v)
+    jsonld = {"@context": "https://schema.org", "@graph": [
+        clinic_ld(),
+        {"@type": "WebSite", "@id": SITE + "#site", "url": SITE, "name": "Академический Медицинский Центр",
+         "inLanguage": "ru", "publisher": {"@id": SITE + "#clinic"}}]}
+    page = ru_page(chrome, "/", "Академический Медицинский Центр на Садовой, 56 | Лечение алкоголизма в СПб",
+                   "Академический Медицинский Центр на Садовой, 56 в Санкт-Петербурге с 1992 года: лечение алкоголизма, "
+                   "вывод из запоя, кодирование, помощь при курении. Анонимно. Запись и выезд врача на дом круглосуточно.",
+                   jsonld, t)
+    write("index.html", page)
+
+
+def build_doctors(chrome, ctx):
+    url = SITE + "doctors/"
+    items = [("Главная", "/"), ("Врачи", "/doctors/")]
+    main = """<section class="page-hero">
+  <span class="emblem-float ef-a" aria-hidden="true"></span>
+  <span class="emblem-float ef-b" aria-hidden="true"></span>
+  <div class="container">
+    {crumbs}
+    <h1 class="display" style="font-size:clamp(2rem,4.4vw,3.2rem)">Врачи центра</h1>
+    <p class="lead">Психиатры-наркологи, психотерапевты, терапевты и неврологи. Врачи центра выпускники Военно-медицинской академии им. С. М. Кирова.</p>
+  </div>
+</section>
+<section class="section" style="padding-top:clamp(10px,3vh,30px)">
+  <div class="container">
+{cards}
+    <div class="doc-more">
+      <div><b>И другие врачи центра</b><br><span>к кому записаться, подскажет диспетчер по телефону</span></div>
+      <button class="btn btn-primary" data-open-modal>Записаться</button>
+    </div>
+  </div>
+</section>""".format(crumbs=crumbs_html(items), cards=doctor_cards(DOCTORS))
+    jsonld = {"@context": "https://schema.org", "@graph": [
+        {"@type": "CollectionPage", "@id": url, "url": url, "name": "Врачи центра", "inLanguage": "ru",
+         "about": {"@id": SITE + "#clinic"}, "breadcrumb": {"@id": url + "#crumbs"}},
+        crumbs(items, url)]}
+    write("doctors/index.html", ru_page(chrome, "/doctors/", "Врачи Академического Медицинского Центра на Садовой, 56",
+                                        "Врачи Академического Медицинского Центра в Санкт-Петербурге: психиатры-наркологи, "
+                                        "психотерапевты, терапевт и невролог. Выпускники Военно-медицинской академии.",
+                                        jsonld, main, "/doctors/"))
+    for d in DOCTORS:
+        if d.get("founder"):
+            continue
+        p = blog.PEOPLE[d["people"]]
+        path = "/doctors/%s/" % d["slug"]
+        url = SITE.rstrip("/") + path
+        items = [("Главная", "/"), ("Врачи", "/doctors/"), (d["name"], path)]
+        w, h = d["photo_wh"]
+        main = """<section class="page-hero post-hero">
+  <span class="emblem-float ef-a" aria-hidden="true"></span>
+  <span class="emblem-float ef-b" aria-hidden="true"></span>
+  <div class="container post-narrow">
+    {crumbs}
+    <span class="eyebrow">{role}</span>
+    <h1 class="post-title">{name}</h1>
+    <p class="lead">{job}</p>
+    {calls}
+  </div>
+</section>
+<section class="section post-section">
+  <div class="container post-narrow">
+    <figure class="post-cover"><img src="{photo}" alt="{name}" width="{w}" height="{h}" fetchpriority="high"></figure>
+    <article class="prose">
+      <h2>Образование</h2>
+      <p>{bio}</p>
+      <h2>Направления работы</h2>
+      <ul>{dirs}</ul>
+      <p>Записаться к врачу можно по телефону круглосуточно. Консультация в день обращения бесплатно.</p>
+    </article>
+    <p class="post-disclaimer">Имеются противопоказания. Необходима консультация специалиста.</p>
+  </div>
+</section>""".format(crumbs=crumbs_html(items), role=ESC(d["role"]), name=ESC(d["name"]), job=ESC(p["job"]),
+                     calls=call_buttons("Записаться"), photo=d["photo"], w=w, h=h, bio=ESC(p["bio"]),
+                     dirs="".join("<li>%s</li>" % ESC(x) for x in d["dirs"]))
+        jsonld = {"@context": "https://schema.org", "@graph": [
+            {"@type": "ProfilePage", "@id": url, "url": url, "name": d["name"], "inLanguage": "ru",
+             "mainEntity": {"@id": url + "#physician"}, "breadcrumb": {"@id": url + "#crumbs"}},
+            {"@type": "Physician", "@id": url + "#physician", "name": d["name"], "url": url,
+             "image": SITE.rstrip("/") + d["photo"], "jobTitle": p["job"], "description": p["bio"],
+             "medicalSpecialty": ["Psychiatric", "Addiction"] if d["people"] == "nemchaninov" else ["Neurologic"],
+             "worksFor": {"@id": SITE + "#clinic"}, "telephone": "+7-812-314-44-82",
+             "address": clinic_ld()["address"]},
+            crumbs(items, url)]}
+        write("doctors/%s/index.html" % d["slug"],
+              ru_page(chrome, path, "%s, %s | Академический Медицинский Центр" % (d["name"], d["role"].lower()),
+                      "%s: %s. %s Запись по телефону %s." % (d["name"], d["role"].lower(), p["job"], PHONE1),
+                      jsonld, main, "/doctors/", og_image=d["photo"].lstrip("/")))
+
+
+def build_ganzha(chrome, ctx, articles):
+    """Страница основателя из статьи spb blog/ganzha-osnovatel (там автор уже «Пресс-служба»)."""
+    a = dict(articles["ganzha-osnovatel"])
+    page, _ = blog.article_page(a, ctx, chrome)
+    page = page.replace('<a href="/blog.html">Блог</a>', '<a href="/doctors/">Врачи</a>')
+    page = page.replace('"name": "Блог",\n          "item": "https://sad56.ru/blog.html"',
+                        '"name": "Врачи",\n          "item": "https://sad56.ru/doctors/"')
+    if '<a href="/doctors/">Врачи</a>' not in page or '"item": "https://sad56.ru/doctors/"' not in page:
+        die("страница Ганжи: не заменил «Блог» на «Врачи» в крошках")
+    page = page.replace(" | Блог АМЦ", " | Академический Медицинский Центр")
+    page = fix_head(page)
+    page = second_phone_buttons(page)
+    page = relink(ru_texts(page))
+    # в списке врачей он «Основатель центра»: в шапке страницы так же
+    page = page.replace('<span class="eyebrow">О центре</span>', '<span class="eyebrow">Основатель центра</span>', 1)
+    write("doctors/ganzha-oleg-vladimirovich/index.html", page)
+
+
+def build_reviews(chrome):
+    items = [("Главная", "/"), ("Отзывы", "/reviews/")]
+    url = SITE + "reviews/"
+    main = """<section class="page-hero">
+  <span class="emblem-float ef-a" aria-hidden="true"></span>
+  <span class="emblem-float ef-b" aria-hidden="true"></span>
+  <div class="container">
+    {crumbs}
+    <h1 class="display" style="font-size:clamp(2rem,4.4vw,3.2rem)">Отзывы пациентов</h1>
+    <p class="lead">Истории людей, которые лечились в Академическом Медицинском Центре. Отзывы о центре можно прочитать и оставить в <a href="{maps}reviews/" target="_blank" rel="noopener">Яндекс Картах</a>.</p>
+  </div>
+</section>
+<section class="section" style="padding-top:clamp(10px,3vh,30px)">
+  <div class="container">
+{cards}
+  </div>
+</section>""".format(crumbs=crumbs_html(items), cards=review_cards(REVIEWS), maps=MAPS_URL)
+    jsonld = {"@context": "https://schema.org", "@graph": [
+        {"@type": "CollectionPage", "@id": url, "url": url, "name": "Отзывы пациентов", "inLanguage": "ru",
+         "about": {"@id": SITE + "#clinic"}, "breadcrumb": {"@id": url + "#crumbs"}}, crumbs(items, url)]}
+    write("reviews/index.html", ru_page(chrome, "/reviews/", "Отзывы пациентов | Академический Медицинский Центр",
+                                        "Отзывы пациентов Академического Медицинского Центра на Садовой, 56 "
+                                        "о лечении алкогольной зависимости.", jsonld, main, "/reviews/"))
+    for r in REVIEWS:
+        path = "/reviews/%s/" % r["slug"]
+        url = SITE.rstrip("/") + path
+        items = [("Главная", "/"), ("Отзывы", "/reviews/"), (r["title"], path)]
+        main = """<section class="page-hero post-hero">
+  <div class="container post-narrow">
+    {crumbs}
+    <span class="eyebrow">Отзыв</span>
+    <h1 class="post-title">{t}</h1>
+    <p class="lead">{n}, {age}</p>
+  </div>
+</section>
+<section class="section post-section">
+  <div class="container post-narrow">
+    <article class="prose"><p>{text}</p></article>
+    <p><a href="/reviews/">Все отзывы</a></p>
+    {cta}
+    <p class="post-disclaimer">Имеются противопоказания. Необходима консультация специалиста.</p>
+  </div>
+</section>""".format(crumbs=crumbs_html(items), t=ESC(r["title"]), n=ESC(r["name"]), age=r["age"],
+                     text=ESC(r["text"]), cta=second_phone_buttons(blog.call_card()))
+        jsonld = {"@context": "https://schema.org", "@graph": [
+            {"@type": "WebPage", "@id": url, "url": url, "name": r["title"], "inLanguage": "ru",
+             "breadcrumb": {"@id": url + "#crumbs"}}, crumbs(items, url)]}
+        write("reviews/%s/index.html" % r["slug"],
+              ru_page(chrome, path, "%s | Отзывы | Академический Медицинский Центр" % r["title"],
+                      "Отзыв пациента Академического Медицинского Центра: %s" % r["title"].rstrip("."),
+                      jsonld, main, "/reviews/"))
+
+
+def build_contacts(chrome):
+    items = [("Главная", "/"), ("Контакты", "/contacts/")]
+    url = SITE + "contacts/"
+    main = """<section class="page-hero">
+  <span class="emblem-float ef-a" aria-hidden="true"></span>
+  <span class="emblem-float ef-b" aria-hidden="true"></span>
+  <div class="container">
+    {crumbs}
+    <h1 class="display" style="font-size:clamp(2rem,4.4vw,3.2rem)">Контакты</h1>
+    <p class="lead">Академический Медицинский Центр на углу Садовой улицы и Вознесенского проспекта. Центр принимает ежедневно с 9:00 до 17:00, звонить можно круглосуточно.</p>
+  </div>
+</section>
+<section class="section" style="padding-top:clamp(10px,3vh,30px)">
+  <div class="container">
+{contacts}
+  </div>
+</section>""".format(crumbs=crumbs_html(items), contacts=contacts_html(full=True))
+    jsonld = {"@context": "https://schema.org", "@graph": [
+        {"@type": "ContactPage", "@id": url, "url": url, "name": "Контакты", "inLanguage": "ru",
+         "about": {"@id": SITE + "#clinic"}, "breadcrumb": {"@id": url + "#crumbs"}},
+        clinic_ld(), crumbs(items, url)]}
+    write("contacts/index.html", ru_page(chrome, "/contacts/", "Контакты: Садовая, 56 | Академический Медицинский Центр",
+                                         "Адрес Академического Медицинского Центра: Санкт-Петербург, ул. Садовая, 56 / "
+                                         "Вознесенский пр., 45. Телефоны (812) 314-44-82, (812) 310-70-24. Центр ежедневно "
+                                         "с 9:00 до 17:00, запись круглосуточно.", jsonld, main, "/contacts/"))
+
+
+def build_ru_pages(chrome, report):
+    prices = blog.load_prices()
+    articles, services = load_sources()
+    ctx = RuCtx("/", "live", articles, prices, services)
+    live = [a for a in services.values() if a["status"] == "approved"]
+    build_home(chrome, live, ctx)
+    build_doctors(chrome, ctx)
+    build_ganzha(chrome, ctx, articles)
+    build_reviews(chrome)
+    build_contacts(chrome)
 
 
 # ---------- файлы ----------
@@ -351,7 +799,8 @@ def copy_assets(report):
             if f.endswith((".html", ".css")):
                 s = open(os.path.join(dirpath, f), encoding="utf-8").read()
                 for u in re.findall(r'(?:href|src|poster)="(/[^"#?]+)', s) + \
-                        re.findall(r'srcset="([^"]+)"', s) + re.findall(r"url\(['\"]?(/?[^)'\"]+)", s):
+                        re.findall(r'srcset="([^"]+)"', s) + re.findall(r"url\(['\"]?(/?[^)'\"]+)", s) + \
+                        re.findall(r'https://sad56\.ru(/assets/[^"\'\s<>),]+)', s):
                     for part in re.split(r",\s*", u):
                         p = part.split()[0] if part.split() else ""
                         if p.startswith("/assets/") or p in ("/favicon.svg", "/favicon.ico"):
@@ -407,8 +856,14 @@ def check(report):
             errors.append("%s: нет обоих номеров" % rel)
         if "Имеются противопоказания. Необходима консультация специалиста." not in s:
             errors.append("%s: нет приписки о противопоказаниях" % rel)
+        if "предварительной записи" in s:
+            errors.append("%s: часы spb «по предварительной записи»" % rel)
         if "—" in s:
             errors.append("%s: длинное тире" % rel)
+        # картинки и видео по абсолютным адресам (og:image, JSON-LD) тоже должны лежать в сборке
+        for u in re.findall(r'https://sad56\.ru(/assets/[^"\'\s<>),]+)', s):
+            if urllib.parse.unquote(u).lstrip("/") not in files:
+                errors.append("%s: нет файла %s" % (rel, u))
         for u in re.findall(r'(?:href|src|poster)="([^"]+)"', s):
             if re.match(r"^(https?:|tel:|mailto:|#|data:)", u):
                 continue
@@ -435,6 +890,7 @@ def main():
         chrome = ru_chrome()
         build_static(chrome, report)
         live = build_services(chrome, report)
+        build_ru_pages(chrome, report)
         copy_assets(report)
         for r in report:
             print("  ! " + r)

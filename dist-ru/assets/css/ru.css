@@ -41,3 +41,14 @@
 /* две кнопки с номерами рядом (полоса услуги, «Если нужна помощь сейчас») */
 .ru-call2 { display: flex; flex-wrap: wrap; gap: 10px; }
 .ru-call2 .btn { white-space: nowrap; }
+
+/* карта в контактах: картинка Яндекса со ссылкой вместо живого виджета (692 КБ) */
+.ru-map { position: relative; display: block; overflow: hidden; }
+.ru-map img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ru-map-btn {
+  position: absolute; left: 16px; bottom: 16px;
+  padding: 10px 16px; border-radius: 12px; background: #fff; color: var(--ink);
+  font-weight: 700; font-size: 0.9rem; box-shadow: var(--shadow-md);
+}
+.doc-card h3 a { color: inherit; }
+.doc-card a.doc-photo { display: block; }
