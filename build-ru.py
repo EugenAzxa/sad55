@@ -956,6 +956,45 @@ def build_articles(chrome, ctx):
     return live
 
 
+def build_uslugi_index(chrome, services, ctx):
+    """/uslugi/: все услуги и районы одной страницей (цель пункта «Услуги» в меню старого сайта)."""
+    main_s = sorted([a for a in services if not a.get("area")], key=lambda a: (int(a.get("order", 99)), a["slug"]))
+    areas = sorted([a for a in services if a.get("area")], key=lambda a: (int(a.get("order", 99)), a["slug"]))
+    items = [("Главная", "/"), ("Услуги", "/uslugi/")]
+    url = SITE + "uslugi/"
+    block = blog.services_block(main_s, ctx)
+    area_cards = "".join(blog.service_card(a, ctx.service_href(a["slug"]), "/", ctx) for a in areas)
+    main = """<section class="page-hero">
+  <span class="emblem-float ef-a" aria-hidden="true"></span>
+  <span class="emblem-float ef-b" aria-hidden="true"></span>
+  <div class="container">
+    {crumbs}
+    <h1 class="display" style="font-size:clamp(2rem,4.4vw,3.2rem)">Услуги</h1>
+    <p class="lead">Вывод из запоя, вызов нарколога на дом, кодирование и анонимная консультация. Центр на Садовой, 56 ежедневно с 9:00 до 17:00, выезд врача на дом круглосуточно. Все цены на странице <a href="/price-and-services/">«Цены»</a>.</p>
+    {call}
+  </div>
+</section>
+{block}
+<section class="section soft-sec">
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow">Районы</span>
+      <h2 class="h2">Выезд нарколога по районам</h2>
+    </div>
+    <div class="blog-grid">{areas}</div>
+    <p class="post-disclaimer" style="margin-top:28px">Имеются противопоказания. Необходима консультация специалиста.</p>
+  </div>
+</section>""".format(crumbs=crumbs_html(items), call=call_buttons(), block=block, areas=area_cards)
+    jsonld = {"@context": "https://schema.org", "@graph": [
+        {"@type": "CollectionPage", "@id": url, "url": url, "name": "Услуги", "inLanguage": "ru",
+         "about": {"@id": SITE + "#clinic"}, "breadcrumb": {"@id": url + "#crumbs"}},
+        crumbs(items, url)]}
+    write("uslugi/index.html", ru_page(chrome, "/uslugi/", "Услуги: вывод из запоя, нарколог на дом, кодирование | Академический Медицинский Центр",
+                                       "Услуги Академического Медицинского Центра на Садовой, 56: вывод из запоя, вызов нарколога на дом, "
+                                       "капельница, кодирование, химзащита, анонимная консультация. Цены и выезд по районам СПб.",
+                                       jsonld, main))
+
+
 def build_ru_pages(chrome, report):
     prices = blog.load_prices()
     articles, services = load_sources()
@@ -966,6 +1005,7 @@ def build_ru_pages(chrome, report):
     build_ganzha(chrome, ctx, articles)
     build_reviews(chrome)
     build_contacts(chrome)
+    build_uslugi_index(chrome, live, ctx)
     arts = load_ru_articles()
     build_articles(chrome, ctx)
     return live, arts, prices
