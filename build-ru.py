@@ -279,9 +279,42 @@ def clear_block(s, name):
     return re.sub(r"<!-- %s:start -->.*?<!-- %s:end -->" % (name, name), "", s, flags=re.S)
 
 
+# Политика конфиденциальности: на sad56.ru нет дневника и напоминаний, а старый счётчик
+# 88937387 работает с Вебвизором (код не меняем). Номера оба.
+PHONES_HTML = '<a href="tel:+78123144482">(812) 314-44-82</a> или <a href="tel:+78123107024">(812) 310-70-24</a>'
+PRIVACY_RU = [
+    ('позвонить по телефону <a href="tel:+78123144482">(812) 314-44-82</a>.</p>',
+     'позвонить по телефону ' + PHONES_HTML + '.</p>'),
+    ('Запись действий на странице (Вебвизор) выключена.',
+     'На сайте работают два счётчика Метрики, в одном из них включён Вебвизор: он записывает действия '
+     'на странице (прокрутку, движения мыши, нажатия), чтобы мы видели, удобно ли пользоваться сайтом.'),
+    (re.compile(r'\s*<p>Если в дневнике трезвости вы включите напоминания.*?</p>', re.S), ''),
+    ('для слабовидящих, закрыто ли уведомление о cookie, и записи демонстрационного дневника трезвости.',
+     'для слабовидящих и закрыто ли уведомление о cookie.'),
+    ('Для этого позвоните по телефону <a href="tel:+78123144482">(812) 314-44-82</a>.</p>',
+     'Для этого позвоните по телефону ' + PHONES_HTML + '.</p>'),
+    ('Редакция от 5 ноября 2026 года.', 'Редакция от 10 декабря 2026 года.'),
+]
+
+
+def privacy_ru(s):
+    for old, new in PRIVACY_RU:
+        if isinstance(old, str):
+            if s.count(old) != 1:
+                die("политика: на spb изменился текст, не нашёл: %s" % old[:60])
+            s = s.replace(old, new)
+        else:
+            s, n = old.subn(new, s)
+            if n != 1:
+                die("политика: не нашёл абзац про дневник")
+    return s
+
+
 def build_static(chrome, report):
     for src, url in STATIC.items():
         s = read(src)
+        if src == "privacy.html":
+            s = privacy_ru(s)
         for block in ("home-blog", "price-blog", "smoke-blog"):
             s = clear_block(s, block)
         s = swap_chrome(s, chrome, url)
@@ -579,9 +612,10 @@ def build_home(chrome, services, ctx):
     t = open(os.path.join(RU_SRC, "pages", "index.html"), encoding="utf-8").read()
     t = re.sub(r"\A<!--.*?-->\n", "", t, flags=re.S)
     cards = sorted([a for a in services if not a.get("area")], key=lambda a: (int(a.get("order", 99)), a["slug"]))
-    home_cards = admin_block("home-cards").replace(
-        "Оперативная помощь специалистов в центре, круглосуточно.",
-        "Помощь в центре ежедневно с 9:00 до 17:00, выезд на дом круглосуточно.")
+    # текст карточки из /admin/ (старый «в центре, круглосуточно» или новый от 10.12) -> часы sad56.ru
+    home_cards = re.sub(
+        r"Оперативная помощь специалистов в центре, круглосуточно\.|Помощь в центре ежедневно, выезд врача на дом круглосуточно\.",
+        "Помощь в центре ежедневно с 9:00 до 17:00, выезд врача на дом круглосуточно.", admin_block("home-cards"))
     fill = {"{{ICON_PHONE}}": ICON_PHONE, "{{ADMIN_PROMO}}": "    " + admin_block("promo"),
             "{{HOME_CARDS}}": home_cards, "{{USLUGI}}": blog.services_block(cards, ctx),
             "{{DOCTORS}}": doctor_cards(DOCTORS), "{{REVIEWS}}": review_cards(REVIEWS),
@@ -856,6 +890,10 @@ def check(report):
             errors.append("%s: нет обоих номеров" % rel)
         if "Имеются противопоказания. Необходима консультация специалиста." not in s:
             errors.append("%s: нет приписки о противопоказаниях" % rel)
+        if "в центре, круглосуточно" in s:
+            errors.append("%s: «в центре, круглосуточно» (центр работает 9:00-17:00)" % rel)
+        if rel == "privacy-policy/index.html" and ("дневник" in s or "Вебвизор) выключена" in s):
+            errors.append("%s: в политике текст spb про дневник или Вебвизор" % rel)
         if "предварительной записи" in s:
             errors.append("%s: часы spb «по предварительной записи»" % rel)
         if "—" in s:
