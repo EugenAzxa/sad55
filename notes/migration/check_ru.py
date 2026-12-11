@@ -60,11 +60,15 @@ def get(base, host, path, extra_headers=None):
         h.update({"Host": host, "X-Forwarded-Proto": "https", "HTTPS": "on"})   # оба заголовка шлёт nginx хостинга
     h.update(extra_headers or {})
     req = urllib.request.Request(url, headers=h)
-    try:
-        with OPENER.open(req, timeout=30) as r:
-            return r.status, "", r.read().decode("utf-8", "replace"), dict(r.headers)
-    except urllib.error.HTTPError as e:
-        return e.code, e.headers.get("Location", ""), "", dict(e.headers)
+    for attempt in range(3):   # хостинг иногда зависает на 15-20 с (бывает и у spb): повторяем
+        try:
+            with OPENER.open(req, timeout=30) as r:
+                return r.status, "", r.read().decode("utf-8", "replace"), dict(r.headers)
+        except urllib.error.HTTPError as e:
+            return e.code, e.headers.get("Location", ""), "", dict(e.headers)
+        except (urllib.error.URLError, OSError):
+            if attempt == 2:
+                raise
 
 
 def loc_path(loc):
