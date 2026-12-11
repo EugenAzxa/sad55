@@ -6,7 +6,7 @@
 - `notes/ZHURNAL-koncepciya.md` (тесты и лицензии);
 - макет https://claude.ai/artifact/GBBpSmNCN9fpZvas59wvT2 (как выглядит и работает).
 
-Логику тестов брать из файлов макета: `project/Test.dc.html` (21 тест), `project/Life.dc.html` (чек-ап «Где я сейчас»), `project/Main.dc.html` (главная).
+Логику тестов брать из файлов макета: `project/Test.dc.html` (23 теста), `project/Life.dc.html` (чек-ап «Где я сейчас»), `project/Main.dc.html` (главная).
 
 ## 1. Что делают лидеры (разбор кода страниц 10.12.2026)
 
@@ -63,7 +63,7 @@
 /cvet-nastroeniya/                  игра «Цвет настроения» по мотивам Люшера (решение владельца 10.12)
 ```
 
-Слаги тестов: `audit`, `blizkij`, `phq-9`, `gad-7`, `who-5`, `stress`, `vygoranie`, `son`, `utrata`, `pcl-5`, `samoocenka`, `odinochestvo`, `razdrazhenie`, `prokrastinaciya`, `trudno-vybirat`, `asrs`, `okr`, `perepady-nastroeniya`, `socseti`, `stavki`, `fagerstrem`.
+Слаги тестов: `audit`, `mast` (тест на алкоголизм SMAST, 13 вопросов да/нет), `blizkij`, `phq-9`, `gad-7`, `who-5`, `stress`, `vygoranie`, `son`, `utrata`, `ptsd` (быстрый тест ПТСР, PC-PTSD-5, 5 вопросов), `pcl-5` (подробный ПТСР), `samoocenka`, `odinochestvo`, `razdrazhenie`, `prokrastinaciya`, `trudno-vybirat`, `asrs`, `okr`, `perepady-nastroeniya`, `socseti`, `stavki`, `fagerstrem`.
 
 ## 4. Шаблоны страниц и метаданные
 
@@ -353,7 +353,7 @@
 
 ## 9. Порядок работ
 
-1. `assets/data/tests.json` + `assets/js/tests.js` по логике макета. Проверка: все 21 тест проходятся, зоны и кризисные блоки срабатывают (автотест на Node, как в макете).
+1. `assets/data/tests.json` + `assets/js/tests.js` по логике макета. Проверка: все 23 теста проходятся, зоны и кризисные блоки срабатывают (автотест на Node, как в макете).
 2. Шаблоны: тест, зона, состояние, тема, `/pomosch/`, главная-блокнот.
 3. Тексты первой волны:
    - 8 тестов: AUDIT, близкий, PHQ-9, GAD-7, WHO-5, выгорание, сон, утрата;
