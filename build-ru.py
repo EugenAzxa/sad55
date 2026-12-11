@@ -57,9 +57,45 @@ PAGE_MAP.update({
     "blog.html": "/articles/",
     "blog/ganzha-osnovatel.html": "/doctors/ganzha-oleg-vladimirovich/",
 })
+# Статьи блога spb переезжают на sad56.ru (решение владельца 11.12.2026: sad56.spb.ru станет сайтом
+# теста по психиатрии, статьи ведут на sad56.ru). Статьи, тема которых уже есть на sad56.ru, не копируются:
+# ссылки и 301 с spb ведут на статью sad56.ru. Остальные встают по адресу /articles/<slug spb>/.
+SPB_BLOG_SAME = {
+    "esperal": "/articles/lechenie-alkogolizma-esperal/",
+    "etapy-lecheniya-alkogolizma": "/articles/etapy-lecheniya-alkogolizma/",
+    "ganzha-osnovatel": "/doctors/ganzha-oleg-vladimirovich/",
+    "kodirovanie-ot-alkogolya": "/articles/zakodirovatsya-ot-alkogolya/",
+    "pivnoj-alkogolizm": "/articles/lechenie-alkogolizma-pivnoj-alkogolizm/",
+    "postalkogolnaya-depressiya": "/articles/postalkogolnaya-depressiya/",
+    "sozavisimost": "/articles/sozavisimost-pri-alkogolizme/",
+    "zhenskij-alkogolizm": "/articles/zhenskij-alkogolizm-lechenie-alkogolnoj-zavisimosti-u-zhenshhin/",
+}
+
+# Статьи не про клинику остаются журналу на spb (решение владельца 11.12.2026: «клинике своё»).
+# На sad56.ru их нет, ссылки на них снимаются.
+SPB_BLOG_KEEP = {"telefon-pered-snom", "trezvost-i-tvorchestvo"}
+
+
+def spb_blog_href(slug):
+    if slug in SPB_BLOG_KEEP:
+        return None
+    return SPB_BLOG_SAME.get(slug) or "/articles/%s/" % slug
+
+
+def register_spb_blog(articles):
+    """Ссылки blog/<slug>.html страниц spb -> адреса sad56.ru (только опубликованные статьи)."""
+    for slug, a in articles.items():
+        if a["status"] == "approved" and slug not in SPB_BLOG_KEEP:
+            PAGE_MAP["blog/%s.html" % slug] = spb_blog_href(slug)
+    for slug in SPB_BLOG_SAME:
+        if articles.get(slug, {}).get("status") != "approved":
+            die("SPB_BLOG_SAME: статьи %s нет среди опубликованных на spb" % slug)
+    PAGE_MAP["vse-temy.html"] = "/articles/"
+
+
 HASH_MAP = {"/#contacts": "/contacts/", "/#doctors": "/doctors/", "/#reviews": "/reviews/"}
 # страницы spb, которых на sad56.ru нет: ссылки на них снимаются
-DROP_PAGES = {"app.html", "screen-time.html", "vakansii.html", "vse-temy.html", "rss.xml"}
+DROP_PAGES = {"app.html", "screen-time.html", "vakansii.html", "rss.xml"}
 
 COUNTERS_HEAD = """  <!-- Yandex.Metrika counter 114892093 -->
   <script type="text/javascript">
@@ -330,8 +366,6 @@ def build_static(chrome, report):
         s = read(src)
         if src == "privacy.html":
             s = privacy_ru(s)
-        for block in ("home-blog", "price-blog", "smoke-blog"):
-            s = clear_block(s, block)
         s = swap_chrome(s, chrome, url)
         s = fix_head(s)
         s = unwrap_links(s, report)
@@ -340,11 +374,12 @@ def build_static(chrome, report):
 
 
 class RuCtx(blog.Ctx):
-    """Ссылки для страниц, собранных функциями blog.py: статей блога spb на sad56.ru нет."""
+    """Ссылки для страниц, собранных функциями blog.py: статьи блога spb на sad56.ru (с 11.12.2026)."""
     def article_href(self, slug):
-        if slug == "ganzha-osnovatel":
-            return "/doctors/ganzha-oleg-vladimirovich/"
-        return None
+        a = self.articles.get(slug)
+        if not a:
+            die("ссылка на несуществующую статью blog:%s" % slug)
+        return spb_blog_href(slug) if a["status"] == "approved" else None
 
     def service_href(self, slug):
         a = self.services.get(slug)
@@ -655,19 +690,10 @@ def build_home(chrome, services, ctx):
 # видео в первом экране, полоса с цифрами, «Почему вы выбираете нас», «Мы с вами уже 30 лет»,
 # врачи с анимацией в окне, фото центра, отзывы, цены, услуги, «Полезно знать», вопросы, курение, контакты.
 # Меняется только то, что требует sad56.ru: шапка/подвал, счётчики, title и H1 с названием центра,
-# оба номера, часы центра, статьи sad56.ru вместо блога spb, без обещаний результата.
+# оба номера, часы центра, без обещаний результата.
 HOME_TITLE = "Академический Медицинский Центр на Садовой, 56 | Лечение алкоголизма в СПб"
 HOME_DESC = ("Академический Медицинский Центр на Садовой, 56 в Санкт-Петербурге с 1992 года: лечение алкоголизма, "
              "вывод из запоя, кодирование, помощь при курении. Анонимно. Запись и выезд врача на дом круглосуточно.")
-# (картинка блога spb, рубрика, статья sad56.ru)
-HOME_READS = [
-    ("assets/img/blog/stadii-alkogolizma-800.jpg", "Алкоголизм", "kogda-neobhodimo-lechenie-alkogolizma"),
-    ("assets/img/blog/kak-ugovorit-lechitsya-800.jpg", "Лечение", "etapy-lecheniya-alkogolizma"),
-    ("assets/img/blog/kak-snyat-pohmele-800.jpg", "Запой", "kak-vyvesti-iz-zapoya"),
-    ("assets/img/blog/podgotovka-k-kodirovaniyu-800.jpg", "Кодирование", "zakodirovatsya-ot-alkogolya"),
-    ("assets/img/blog/sryv-posle-kodirovaniya-m-800.jpg", "Кодирование", "lechenie-alkogolizma-esperal"),
-    ("assets/img/blog/sozavisimost-800.jpg", "Близким", "sozavisimost-pri-alkogolizme"),
-]
 # точечные правки текста главной spb (строка должна найтись ровно столько раз, сколько указано)
 HOME_TEXT = [
     # H1 и надпись над ним: название центра в H1 (по нему ищут), вид тот же
@@ -686,22 +712,6 @@ HOURS_ROW = ('        <div class="contact-row">\n'
              '          <span class="ic">%s</span>\n'
              '          <div><b>Приём в центре</b><span class="val">Ежедневно с 9:00 до 17:00.</span></div>\n'
              '        </div>\n')
-
-
-def home_reads(arts):
-    cards = []
-    for img, topic, slug in HOME_READS:
-        a = arts.get(slug)
-        if not a:
-            die("главная: нет статьи %s" % slug)
-        cards.append('<a class="post-card" href="/articles/%s/"><img class="post-card-img" src="/%s" alt="" width="800" '
-                     'height="450" loading="lazy"><span class="post-topic">%s</span><h3>%s</h3><p>%s</p></a>'
-                     % (slug, img, ESC(topic), ESC(a["title"]), ESC(a["description"])))
-    return ('<section class="section soft">\n  <div class="container">\n    <div class="section-head">\n'
-            '      <span class="eyebrow">Статьи</span>\n      <h2 class="h2">Полезно знать</h2>\n    </div>\n'
-            '    <div class="blog-grid">%s</div>\n'
-            '    <p style="margin-top:28px"><a class="btn btn-ghost btn-lg" href="/articles/">Все статьи</a></p>\n'
-            '  </div>\n</section>' % "".join(cards))
 
 
 def build_home_spb(chrome, arts, report):
@@ -740,10 +750,8 @@ def build_home_spb(chrome, arts, report):
     # карточки на главной из /admin/: часы sad56.ru
     s = re.sub(r"Оперативная помощь специалистов в центре, круглосуточно\.|Помощь в центре ежедневно, выезд врача на дом круглосуточно\.",
                "Помощь в центре ежедневно с 9:00 до 17:00, выезд врача на дом круглосуточно.", s)
-    # «Полезно знать»: статьи sad56.ru
-    s, n = re.subn(r"<!-- home-blog:start -->.*?<!-- home-blog:end -->",
-                   lambda m: "<!-- home-blog:start -->\n" + home_reads(arts) + "\n<!-- home-blog:end -->", s, flags=re.S)
-    if n != 1:
+    # «Полезно знать» как на spb: статьи блога spb переехали на sad56.ru (11.12.2026)
+    if s.count("<!-- home-blog:start -->") != 1:
         die("главная spb: нет блока home-blog")
     # анимация врачей: адреса от корня (их не трогает relink, и copy_assets должен их увидеть)
     s = re.sub(r'\b(data-anim|data-poster)="assets/', r'\1="/assets/', s)
@@ -1047,14 +1055,52 @@ def article_ru(a, arts, ctx, chrome):
     write(out_rel(path), second_phone_buttons(page))
 
 
-def build_articles(chrome, ctx):
+def spb_articles(articles):
+    """Статьи блога spb, которые встают на sad56.ru отдельными страницами."""
+    return [a for slug, a in sorted(articles.items())
+            if a["status"] == "approved" and slug not in SPB_BLOG_SAME and slug not in SPB_BLOG_KEEP]
+
+
+def build_spb_articles(chrome, ctx, report):
+    """Статьи блога spb на sad56.ru: тот же текст, картинки, оглавление и вопросы, что на spb
+    (для переадресации 301 страница должна остаться той же). Автор: пресс-служба (решение 10.12)."""
+    ru_arts = load_ru_articles()
+    moved = spb_articles(ctx.articles)
+    for a in moved:
+        if a["slug"] in ru_arts:
+            die("статья spb %s совпадает по адресу со статьёй sad56.ru: добавить в SPB_BLOG_SAME" % a["slug"])
+    press, person_ld = blog.PEOPLE["press"], blog.person_ld
+    blog.PEOPLE["press"] = dict(press, name=PRESS_NAME, job="Санкт-Петербург, с 1992 года", more=("history.html", "О центре"))
+    blog.person_ld = lambda key, prefix_url=SITE: PRESS_LD if key == "press" else person_ld(key, prefix_url)
+    try:
+        for a in moved:
+            page, _ = blog.article_page(a, ctx, chrome)
+            page = re.sub(r'\s*<div class="post-tags">.*?</div>', "", page, count=1, flags=re.S)   # метки ведут в блог spb
+            page = page.replace('<a href="/blog.html">Блог</a>', '<a href="/blog.html">Статьи</a>')
+            page = page.replace('"name": "Блог"', '"name": "Статьи"')
+            page = page.replace(" | Блог АМЦ</title>", " | Академический Медицинский Центр</title>")
+            page = re.sub(r'(content="[^"]*) \| Блог АМЦ"', r'\1 | Академический Медицинский Центр"', page)
+            page = fix_head(page)
+            page = second_phone_buttons(page)
+            page = unwrap_links(page, report)
+            page = relink(ru_texts(page))
+            write("articles/%s/index.html" % a["slug"], page)
+    finally:
+        blog.PEOPLE["press"], blog.person_ld = press, person_ld
+    return moved
+
+
+def build_articles(chrome, ctx, moved=()):
     arts = load_ru_articles()
     live = [a for a in arts.values() if a["status"] == "approved"]
     for a in live:
         article_ru(a, arts, ctx, chrome)
+    live = live + list(moved)
     live.sort(key=lambda a: (a["published"], a["title"]), reverse=True)
-    cards = "".join('<a class="post-card" href="/articles/%s/"><span class="post-topic">%s</span><h3>%s</h3><p>%s</p></a>'
-                    % (a["slug"], blog.ru_date(a["published"]), ESC(a["title"]), ESC(a["description"])) for a in live)
+    cards = "".join('<a class="post-card" href="/articles/%s/">%s<span class="post-topic">%s</span><h3>%s</h3><p>%s</p></a>'
+                    % (a["slug"], blog.card_image(a, "/") if a.get("image") else "",
+                       ESC(a["topic"]) if a.get("topic") else blog.ru_date(a["published"]),
+                       ESC(a["title"]), ESC(a["description"])) for a in live)
     items = [("Главная", "/"), ("Статьи", "/articles/")]
     url = SITE + "articles/"
     main = """<section class="page-hero">
@@ -1135,8 +1181,37 @@ def build_ru_pages(chrome, report):
     build_reviews(chrome)
     build_contacts(chrome)
     build_uslugi_index(chrome, live, ctx)
-    build_articles(chrome, ctx)
+    moved = build_spb_articles(chrome, ctx, report)
+    build_articles(chrome, ctx, moved)
+    for a in moved:                     # для sitemap и llms
+        arts[a["slug"]] = dict(a, updated=a.get("updated") or a["published"])
     return live, arts, prices
+
+
+def polish_pages():
+    """Последний проход по готовым страницам.
+    1) Карточка статьи spb, тема которой уже была на sad56.ru, ведёт на статью sad56.ru: заголовок
+       и описание карточки берём у той статьи, куда она ведёт (картинка темы остаётся).
+    2) В разметке вопросов-ответов blog.py оставляет пробел перед точкой после снятой ссылки."""
+    ru_arts = load_ru_articles()
+    same = {}
+    for target in SPB_BLOG_SAME.values():
+        m = re.fullmatch(r"/articles/([a-z0-9-]+)/", target)
+        if m:
+            same[target] = ru_arts[m.group(1)]
+    card = re.compile(r'(<a class="post-card" href="(/articles/[a-z0-9-]+/)">(?:(?!</a>).)*?<h3>)(.*?)(</h3><p>)(.*?)(</p></a>)', re.S)
+    ld = re.compile(r'(<script type="application/ld\+json">)(.*?)(</script>)', re.S)
+    for dirpath, _, files in os.walk(OUT):
+        for f in files:
+            if not f.endswith(".html"):
+                continue
+            path = os.path.join(dirpath, f)
+            t = open(path, encoding="utf-8").read()
+            new = card.sub(lambda m: m.group(1) + ESC(same[m.group(2)]["title"]) + m.group(4) +
+                           ESC(same[m.group(2)]["description"]) + m.group(6) if m.group(2) in same else m.group(0), t)
+            new = ld.sub(lambda m: m.group(1) + re.sub(r"(\w) ([.,;:!?])", r"\1\2", m.group(2)) + m.group(3), new)
+            if new != t:
+                open(path, "w", encoding="utf-8").write(new)
 
 
 # ---------- файлы ----------
@@ -1389,9 +1464,11 @@ def main():
         blog.SITE = SITE
         report = []
         chrome = ru_chrome()
+        register_spb_blog(load_sources()[0])
         build_static(chrome, report)
         live = build_services(chrome, report)
         svc, arts, prices = build_ru_pages(chrome, report)
+        polish_pages()
         copy_assets(report)
         key = build_service_files(svc, arts, prices)
         print("IndexNow ключ sad56.ru: %s" % key)
